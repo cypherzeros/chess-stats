@@ -530,9 +530,9 @@ function render(user, s, meta) {
     const d = Math.round(100 * r.diff), cls = d >= 3 ? "good" : d <= -3 ? "bad" : "";
     return `<tr><td title="${esc(r.hint)}">${r.label}</td><td>${r.n}</td><td>${pct(r.you)}</td><td>${pct(r.exp)}</td><td class="${cls}"><b>${d > 0 ? "+" : ""}${d}%</b></td></tr>`;
   }).join("") : "";
-  const edgeCard = card(8, "Your edge vs opponents", s.edge
+  const edgeCard = card(8, "Your edge vs your level", s.edge
       ? radarSVG(s.edge.map(r => r.label), [{ color: "#19c37d", vals: s.edge.map(r => r.val) }, { color: "#9aa8ba", dash: true, vals: s.edge.map(r => r.opp) }])
-        + '<div class="radleg"><span><i style="background:#19c37d"></i>You</span><span><i style="background:none;border:1.5px dashed #9aa8ba"></i>Expected vs your opponents</span></div>'
+        + '<div class="radleg"><span><i style="background:#19c37d"></i>You</span><span><i style="background:none;border:1.5px dashed #9aa8ba"></i>Par — what your rating predicts (≈50%: you’re paired with equal players)</span></div>'
         + '<table class="edgetbl"><thead><tr><th>Area</th><th>Games</th><th>You</th><th>Expected</th><th>Edge</th></tr></thead><tbody>' + edgeRows + '</tbody></table>'
         + '<p class="edgenote"><b>Expected</b> = the score your rating predicts against the exact opponents you played, so <b>+</b> means you beat your level. '
         + '<b>Opening / Middlegame / Endgame</b> = games that <i>ended</i> in that phase (≤25, 26–40, 41+ moves) — where your games get won or lost. '
