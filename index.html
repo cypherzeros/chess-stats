@@ -86,7 +86,7 @@
   /* cards */
   .cards { display: flex; flex-direction: column; gap: 24px; }
   .tab > .card + .card { margin-top: 24px; }
-  .cardrow { display: flex; gap: 24px; align-items: stretch; }
+  .cardrow { display: flex; gap: 24px; align-items: flex-start; }
   .cardrow > .card { flex: 1 1 0; min-width: 0; margin: 0; }
   @media (max-width: 680px) { .cardrow { flex-direction: column; } }
   .card { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--card, var(--accent));
@@ -118,11 +118,15 @@
   .wdl .w { background: var(--ok); } .wdl .d { background: var(--draw); } .wdl .l { background: var(--bad); }
   .colblock { margin: 12px 0; }
   .colblock .h { display: flex; justify-content: space-between; font-size: .9rem; margin-bottom: 5px; }
-  .raterow { display: grid; grid-template-columns: 5rem auto 1fr; align-items: center; gap: 14px; margin: 10px 0; }
-  .raterow .sp { text-transform: capitalize; }
-  .raterow .nums { font-variant-numeric: tabular-nums; }
-  .raterow .nums b { font-size: 1.15rem; } .raterow .nums .pk { color: var(--muted); font-size: .82rem; }
-  .raterow svg { width: 100%; height: 34px; display: block; }
+  .rateblock { margin: 12px 0; }
+  .rbhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 1px; }
+  .rbhead .sp { text-transform: capitalize; font-weight: 600; }
+  .rbnums { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rbnums b { font-size: 1.1rem; } .rbnums .pk { color: var(--muted); font-size: .78rem; margin-left: 5px; }
+  .delta { font-size: .78rem; font-weight: 700; margin-left: 7px; }
+  .delta.good { color: var(--ok); } .delta.bad { color: var(--bad); } .delta.flat { color: var(--muted); }
+  .rateblock svg { width: 100%; height: 36px; display: block; margin-top: 1px; }
+  .subhead { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; margin: 20px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); }
   .foot { color: var(--muted); font-size: .8rem; margin-top: 28px; text-align: center; line-height: 1.6; }
   .hidden { display: none; }
   /* engine analysis */
@@ -356,14 +360,12 @@ async function fetchLichess(user, onProg) {
 /* ---------- compute ---------- */
 const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const rkey = r => r === "win" ? "w" : r === "loss" ? "l" : "d";
-const RLABELS = ["Overall", "White", "Black", "Rating", "Fast", "Slow"];
+const RLABELS = ["Overall", "As White", "As Black", "Fast", "Slow"];
 function radarAxes(sub) {
   const pts = a => a.length ? Math.round(100 * a.reduce((s, g) => s + (g.result === "win" ? 1 : g.result === "draw" ? 0.5 : 0), 0) / a.length) : 50;
   const W = sub.filter(g => g.color === "white"), B = sub.filter(g => g.color === "black");
   const F = sub.filter(g => g.speed === "bullet" || g.speed === "blitz"), S = sub.filter(g => g.speed === "rapid" || g.speed === "daily" || g.speed === "classical");
-  const rated = sub.filter(g => g.rating && g.oppRating);
-  const exp = rated.length ? Math.round(100 * rated.reduce((s, g) => s + 1 / (1 + Math.pow(10, (g.oppRating - g.rating) / 400)), 0) / rated.length) : 50;
-  return [pts(sub), pts(W), pts(B), exp, pts(F), pts(S)];
+  return [pts(sub), pts(W), pts(B), pts(F), pts(S)];   // win rate (win + ½ draw) per slice
 }
 function radarData(games) {
   if (games.length < 8) return null;
@@ -460,9 +462,14 @@ function render(user, s, meta) {
     return `<table class="sortable"><thead><tr><th>Opening</th><th>Games</th><th>W</th><th>D</th><th>L</th><th>Win%</th></tr></thead><tbody>${rows}</tbody></table>`;
   };
 
-  const rate = s.topSpeeds.filter(([, o]) => o.series.length >= 3).map(([sp, o], i) =>
-    `<div class="raterow"><span class="sp">${sp}</span><span class="nums"><b>${o.cur}</b> <span class="pk">peak ${o.peak}</span></span>${spark(o.series, pal[i % pal.length])}</div>`
-  ).join("") || '<div class="row"><span class="lab">No rating history.</span></div>';
+  const rate = s.topSpeeds.filter(([, o]) => o.series.length >= 3).map(([sp, o], i) => {
+    const d = o.cur - o.series[0];
+    const delta = d === 0 ? '<span class="delta flat">— even</span>'
+      : `<span class="delta ${d > 0 ? "good" : "bad"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)}</span>`;
+    return `<div class="rateblock"><div class="rbhead"><span class="sp">${sp}</span>`
+      + `<span class="rbnums"><b>${o.cur}</b><span class="pk">peak ${o.peak}</span>${delta}</span></div>`
+      + spark(o.series, pal[i % pal.length]) + `</div>`;
+  }).join("") || '<div class="row"><span class="lab">No rating history.</span></div>';
 
   const maxWd = Math.max(...s.wd, 1);
   const wd = WD.map((d, i) => {
@@ -488,14 +495,15 @@ function render(user, s, meta) {
   const edgeCard = card(8, "Your edge — recent vs earlier", s.radar
       ? radarSVG(s.radar.labels, [{ color: "#19c37d", vals: s.radar.recent }, { color: "#3b82f6", vals: s.radar.earlier }])
         + '<div class="radleg"><span><i style="background:#19c37d"></i>Recent ' + s.radar.rn + '</span><span><i style="background:#3b82f6"></i>Earlier ' + s.radar.en + '</span></div>'
-        + '<p style="color:var(--muted);font-size:.82rem;text-align:center;margin:8px 0 0">Dashed ring = even with your opponents (50%). Further out = stronger.</p>'
+        + '<p style="color:var(--muted);font-size:.82rem;text-align:center;margin:8px 0 0">Each spoke is your <b>win rate</b> (win + ½ draw) in that slice — <b>Fast</b> = bullet/blitz, <b>Slow</b> = rapid/daily. Dashed ring = 50% (you win as often as you lose); further out = better. Green vs blue shows recent form against your earlier games.</p>'
       : '<p style="color:var(--muted)">Need a few more games to compare.</p>');
+
+  const ratingTimeCard = card(1, "Rating over time", rate + '<div class="subhead">⏱ Time played</div>' + timeKpis);
 
   $("#cards").innerHTML =
     card(0, `${user} · ${platform === "chesscom" ? "Chess.com" : "Lichess"} · last ${s.n} games`, kpis) +
     analyzeCard +
-    '<div class="cardrow">' + card(1, "Rating over time", rate) + edgeCard + '</div>' +
-    card(5, "Time played", timeKpis) +
+    '<div class="cardrow">' + ratingTimeCard + edgeCard + '</div>' +
     card(2, "By time control", speeds) +
     card(3, "Record by colour", colour) +
     card(4, "Openings as White", opTable(s.topW)) +
