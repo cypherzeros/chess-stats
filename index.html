@@ -84,7 +84,8 @@
   .status .err { color: var(--bad); }
   .status .refresh { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 7px; padding: 4px 10px; font: inherit; font-size: .82rem; cursor: pointer; }
   /* cards */
-  .cards { display: flex; flex-direction: column; gap: 20px; }
+  .cards { display: flex; flex-direction: column; gap: 24px; }
+  .tab > .card + .card { margin-top: 24px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--card, var(--accent));
     border-radius: var(--radius); padding: 18px 20px; }
   .card h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
@@ -497,14 +498,14 @@ function render(user, s, meta) {
         + '<p style="color:var(--muted);font-size:.82rem;text-align:center;margin:8px 0 0">Dashed ring = even with your opponents (50%). Further out = stronger.</p>'
       : '<p style="color:var(--muted)">Need a few more games to compare.</p>') +
     card(1, "Rating over time", rate) +
+    card(5, "Time played", timeKpis) +
     card(2, "By time control", speeds) +
     card(3, "Record by colour", colour) +
     card(4, "Openings as White", opTable(s.topW)) +
     card(6, "Openings as Black", opTable(s.topB)) +
     card(7, "Opponents by country",
       '<p style="color:var(--muted);font-size:.9rem;margin:0 0 12px">Where the players you faced are from. Looks up each opponent\'s profile — cached after the first time, so it\'s instant next visit.</p>'
-      + '<button class="go" id="ctrybtn">Load countries</button><div id="ctryout" style="margin-top:14px"></div>') +
-    card(5, "Time played", timeKpis);
+      + '<button class="go" id="ctrybtn">Load countries</button><div id="ctryout" style="margin-top:14px"></div>');
   $("#cards").classList.remove("hidden");
   wireAnalyze(); wireCountry();
 }
@@ -688,7 +689,7 @@ function renderAnalysis() {
     h += '</div>';
   }
   out.innerHTML = h;
-  { const lf = out.querySelector("#azlifull"); if (lf) lf.onclick = () => openLichessImport(pgnFromPlies(AZ.plies, AZ.match)); }
+  { const lf = out.querySelector("#azlifull"); if (lf) lf.onclick = () => openLichessImport(pgnFromPlies(AZ.plies, AZ.match), P[AZ.ply].fen); }
   out.querySelectorAll("[data-nav]").forEach(bt => bt.onclick = () => {
     const a = bt.dataset.nav; AZ.ply = a === "first" ? 0 : a === "last" ? n : a === "prev" ? ply - 1 : ply + 1; renderAnalysis();
   });
@@ -747,11 +748,15 @@ async function loadCountries() {
     + tile("best record · " + winp(best.w, best.d, best.l) + "% of " + best.n, flagOf(best.code), regionName(best.code))
     + tile("rarest · " + rare.n + (rare.n === 1 ? " game" : " games"), flagOf(rare.code), regionName(rare.code))
     + "</div>";
-  html += '<table class="sortable"><thead><tr><th>Country</th><th>Games</th><th>W</th><th>D</th><th>L</th><th>Win%</th></tr></thead><tbody>'
-    + rows.map(r => { const wp = winp(r.w, r.d, r.l), cls = r.n >= 3 ? (wp >= 55 ? "good" : wp <= 45 ? "bad" : "") : "";
-      return '<tr><td><span class="flag">' + flagOf(r.code) + "</span>" + esc(regionName(r.code)) + "</td><td><b>" + r.n + "</b></td><td>" + r.w + "</td><td>" + r.d + "</td><td>" + r.l + '</td><td class="' + cls + '">' + wp + "%</td></tr>"; }).join("")
-    + "</tbody></table>";
-  host.innerHTML = html;
+  const trow = r => { const wp = winp(r.w, r.d, r.l), cls = r.n >= 3 ? (wp >= 55 ? "good" : wp <= 45 ? "bad" : "") : "";
+    return '<tr><td><span class="flag">' + flagOf(r.code) + "</span>" + esc(regionName(r.code)) + "</td><td><b>" + r.n + "</b></td><td>" + r.w + "</td><td>" + r.d + "</td><td>" + r.l + '</td><td class="' + cls + '">' + wp + "%</td></tr>"; };
+  const TOP = 10;
+  const tableHtml = limit => '<table class="sortable"><thead><tr><th>Country</th><th>Games</th><th>W</th><th>D</th><th>L</th><th>Win%</th></tr></thead><tbody>'
+    + (limit ? rows.slice(0, limit) : rows).map(trow).join("") + "</tbody></table>"
+    + (limit && rows.length > limit ? '<button class="go" id="ctryall" style="margin-top:12px">View all ' + rows.length + ' countries</button>' : "");
+  host.innerHTML = html + '<div id="ctrytbl">' + tableHtml(TOP) + "</div>";
+  const wireAll = () => { const b = $("#ctryall"); if (b) b.onclick = () => { $("#ctrytbl").innerHTML = tableHtml(0); }; };
+  wireAll();
   btn.textContent = "Refresh"; btn.disabled = false;
 }
 function wireCountry() { const b = $("#ctrybtn"); if (b) b.onclick = loadCountries; }
@@ -848,14 +853,23 @@ function pgnFromPlies(plies, match) {
   for (let i = 0; i < plies.length; i++) { if (i % 2 === 0) out.push((i / 2 + 1) + "."); out.push(plies[i].san); }
   return head + out.join(" ") + (match && match.result ? " " + match.result : "");
 }
-function openLichessImport(pgn) {
-  const w = window.open("", "_blank"); if (!w) { alert("Please allow pop-ups to open the game on Lichess."); return; }
-  const d = w.document;
-  d.write('<!doctype html><title>Opening on Lichess…</title><body style="font:16px system-ui;background:#0b0f14;color:#8b9bb0;padding:40px">Sending the game to Lichess…</body>');
-  const f = d.createElement("form"); f.method = "POST"; f.action = "https://lichess.org/import";
-  const t = d.createElement("textarea"); t.name = "pgn"; t.value = pgn; f.appendChild(t);
-  const a = d.createElement("input"); a.type = "hidden"; a.name = "analyse"; a.value = "on"; f.appendChild(a);
-  d.body.appendChild(f); f.submit();
+async function openLichessImport(pgn, fallbackFen) {
+  const w = window.open("", "_blank");                      // open now (inside the click) so pop-up blockers allow it
+  if (w) try { w.document.write('<!doctype html><title>Opening on Lichess…</title><body style="margin:0;font:16px system-ui;background:#0b0f14;color:#8b9bb0;padding:40px">Sending the game to Lichess…</body>'); } catch (e) {}
+  const goto = url => { if (w) { try { w.location = url; return; } catch (e) {} } window.open(url, "_blank"); };
+  try {
+    const r = await fetch("https://lichess.org/api/import", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+      body: "pgn=" + encodeURIComponent(pgn),
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json();
+    const url = j.url || (j.id ? "https://lichess.org/" + j.id : null);
+    if (!url) throw new Error("no url");
+    goto(url);
+  } catch (e) {                                             // import blocked/failed → open the position instead
+    goto("https://lichess.org/analysis/" + (fallbackFen ? fallbackFen.replace(/ /g, "_") : "start"));
+  }
 }
 
 /* ---------- analyze any pasted PGN / lichess link ---------- */
