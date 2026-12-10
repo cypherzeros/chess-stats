@@ -132,6 +132,14 @@
   .azevalbar i { display: block; height: 100%; background: #eef1f4; transition: width .15s ease; box-shadow: 1px 0 0 rgba(0,0,0,.4); }
   .azevalends { max-width: 460px; margin: 0 auto 8px; display: flex; justify-content: space-between; font-size: .72rem; color: var(--muted); }
   .aznote { max-width: 460px; margin: 10px auto 0; text-align: center; font-size: .92rem; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .aztips { margin-top: 14px; font-size: .9rem; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .aztips summary { cursor: pointer; color: var(--accent); font-weight: 600; list-style: none; }
+  .aztips summary::-webkit-details-marker { display: none; }
+  .aztips summary::before { content: "▸ "; }
+  .aztips[open] summary::before { content: "▾ "; }
+  .aztips ol { margin: 10px 0 2px; padding-left: 22px; color: var(--muted); }
+  .aztips li { margin: 6px 0; }
+  .aztips b { color: var(--fg); }
   .azlilink { background: none; border: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
   .azlilink:hover { text-decoration: underline; }
   .aznav { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 460px; margin: 10px auto 0; }
@@ -466,7 +474,13 @@ function render(user, s, meta) {
     + '<div class="azbar"><select id="azsel" aria-label="Pick a game"><option value="pgn">➕ Add a PGN / Lichess link</option></select><button class="go" id="azgo">Open in Lichess ↗</button></div>'
     + '<div id="pgnbox" class="hidden" style="margin-top:12px"><textarea id="pgnin" placeholder="Paste a PGN here, or a lichess.org/… game link" autocomplete="off" spellcheck="false"></textarea>'
     + '<p style="color:var(--muted);font-size:.85rem;margin:8px 0 0">On chess.com: open the game → <b>Share</b> → <b>PGN</b> → copy, then paste it here.</p></div>'
-    + '<div class="status" id="azstatus"></div></div>';
+    + '<div class="status" id="azstatus"></div>'
+    + '<details class="aztips"><summary>How to get the best analysis on Lichess</summary><ol>'
+    + '<li><b>Log in to Lichess</b> (free) — the server engine is only available to signed-in users.</li>'
+    + '<li>On the game, open the <b>Computer analysis</b> tab and click <b>Request a server analysis</b> for full-depth Stockfish.</li>'
+    + '<li>Hit <b>Learn from your mistakes</b> to replay your blunders, mistakes & inaccuracies one at a time.</li>'
+    + '<li>Step through with ← → ; the <b>eval graph</b> under the board jumps to any moment, and right-click-drag draws arrows.</li>'
+    + '</ol></details></div>';
 
   $("#cards").innerHTML =
     card(0, `${user} · ${platform === "chesscom" ? "Chess.com" : "Lichess"} · last ${s.n} games`, kpis) +
