@@ -635,7 +635,7 @@ async function analyzeGame(game, ui) {
   const r = await engineAnalyzeGame(game, Chess, eng, (i, n) => { st.textContent = "Analyzing… " + i + " / " + n; });
   let match = game.match || null;
   if (!match && LAST) match = { white: game.color === "white" ? LAST.user : game.opp, black: game.color === "black" ? LAST.user : game.opp, result: resultTag(game.result, game.color) };
-  AZ = Object.assign({}, r, { outSel: ui.out, ply: r.finds.length ? r.finds[0].atPly : 0, clocks: (game.clocks || "").split(" ").filter(Boolean), match });
+  AZ = Object.assign({}, r, { outSel: ui.out, ply: 0, clocks: (game.clocks || "").split(" ").filter(Boolean), match });
   renderAnalysis();
   st.innerHTML = 'Done — <span style="color:var(--muted)">engine ran on your device.</span>';
   go.disabled = false;
