@@ -58,6 +58,12 @@
   .radarsvg { width: 100%; max-width: 320px; height: auto; display: block; margin: 0 auto; }
   .radleg { display: flex; justify-content: center; gap: 18px; margin-top: 4px; font-size: .85rem; color: var(--muted); }
   .radleg i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+  .edgetbl { margin-top: 14px; font-size: .88rem; }
+  .edgetbl th, .edgetbl td { padding: 6px 4px; }
+  .edgetbl td:first-child { cursor: help; }
+  .edgetbl tr.lowdata td { color: var(--muted); }
+  .edgenote { color: var(--muted); font-size: .8rem; line-height: 1.5; margin: 10px 0 0; }
+  .edgenote b { color: var(--fg); font-weight: 600; }
   .azlichess { text-align: center; margin: 12px auto 0; max-width: 460px; font-size: .85rem; }
   .azlichess a { font-weight: 600; } .azlichess span { color: var(--muted); }
   h1 { font-size: 1.7rem; margin: 0 0 4px; letter-spacing: -.01em; }
@@ -360,18 +366,41 @@ async function fetchLichess(user, onProg) {
 /* ---------- compute ---------- */
 const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const rkey = r => r === "win" ? "w" : r === "loss" ? "l" : "d";
-const RLABELS = ["Overall", "As White", "As Black", "Fast", "Slow"];
-function radarAxes(sub) {
-  const pts = a => a.length ? Math.round(100 * a.reduce((s, g) => s + (g.result === "win" ? 1 : g.result === "draw" ? 0.5 : 0), 0) / a.length) : 50;
-  const W = sub.filter(g => g.color === "white"), B = sub.filter(g => g.color === "black");
-  const F = sub.filter(g => g.speed === "bullet" || g.speed === "blitz"), S = sub.filter(g => g.speed === "rapid" || g.speed === "daily" || g.speed === "classical");
-  return [pts(sub), pts(W), pts(B), pts(F), pts(S)];   // win rate (win + ½ draw) per slice
-}
-function radarData(games) {
-  if (games.length < 8) return null;
-  const r = Math.max(10, Math.round(games.length / 3));  // games arrive newest-first
-  const recent = games.slice(0, r), earlier = games.slice(r);
-  return { labels: RLABELS, recent: radarAxes(recent), earlier: radarAxes(earlier.length ? earlier : games), rn: recent.length, en: earlier.length };
+/* Edge vs opponents: every spoke compares you to the players you actually faced.
+   Phase/colour spokes = your score vs the Elo-expected score; Time = how often you finish with more clock. */
+const EDGE_MIN = 10;                                   // fewer games than this in a slice = not enough to judge
+const clkSec = s => { const p = String(s).split(":").map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : NaN; };
+const fullMoves = g => Math.ceil((g.moves || "").trim().split(/\s+/).filter(Boolean).length / 2);
+function edgeData(games) {
+  const sc = g => g.result === "win" ? 1 : g.result === "draw" ? 0.5 : 0;
+  const ex = g => 1 / (1 + Math.pow(10, (g.oppRating - g.rating) / 400));
+  const rated = games.filter(g => g.rating && g.oppRating);
+  const perf = (label, hint, arr) => {
+    const n = arr.length;
+    return { label, hint, n, you: n ? arr.reduce((s, g) => s + sc(g), 0) / n : null, exp: n ? arr.reduce((s, g) => s + ex(g), 0) / n : null };
+  };
+  const withMv = rated.filter(g => fullMoves(g) > 0);
+  // time: per game, did you end with more clock than your opponent? (real-time games only)
+  let tn = 0, tw = 0;
+  for (const g of games) {
+    if (g.speed === "daily" || g.speed === "correspondence") continue;
+    const c = (g.clocks || "").split(" ").filter(Boolean).map(clkSec);
+    if (c.length < 4 || c.some(isNaN)) continue;
+    const me = g.color === "white" ? 0 : 1; let mine = null, theirs = null;
+    for (let i = c.length - 1; i >= 0 && (mine == null || theirs == null); i--) { if (i % 2 === me) { if (mine == null) mine = c[i]; } else if (theirs == null) theirs = c[i]; }
+    if (mine == null || theirs == null) continue;
+    tn++; tw += mine > theirs ? 1 : mine === theirs ? 0.5 : 0;
+  }
+  const rows = [
+    perf("Opening", "games that ended by move 25", withMv.filter(g => fullMoves(g) <= 25)),
+    perf("Middlegame", "games that ended on moves 26–40", withMv.filter(g => fullMoves(g) > 25 && fullMoves(g) <= 40)),
+    perf("Endgame", "games that went past move 40", withMv.filter(g => fullMoves(g) > 40)),
+    { label: "Time", hint: "finished with more clock than your opponent", n: tn, you: tn ? tw / tn : null, exp: 0.5, time: true },
+    perf("As Black", "all your Black games", rated.filter(g => g.color === "black")),
+    perf("As White", "all your White games", rated.filter(g => g.color === "white")),
+  ];
+  rows.forEach(r => { r.ok = r.n >= EDGE_MIN; r.diff = r.ok ? r.you - r.exp : 0; r.val = Math.max(4, Math.min(96, 50 + 250 * r.diff)); });
+  return rows.some(r => r.ok) ? rows : null;
 }
 function radarSVG(labels, series) {
   const N = labels.length, cx = 130, cy = 122, R = 82;
@@ -410,7 +439,7 @@ function compute(games) {
   s.topOpenings = Object.entries(s.openings).sort((a, b) => b[1].n - a[1].n).slice(0, 7);
   s.topW = Object.entries(s.ow).sort((a, b) => b[1].n - a[1].n).slice(0, 6);
   s.topB = Object.entries(s.ob).sort((a, b) => b[1].n - a[1].n).slice(0, 6);
-  s.radar = radarData(games);
+  s.edge = edgeData(games);
   s.topSpeeds = Object.entries(s.speeds).sort((a, b) => b[1].n - a[1].n);
   return s;
 }
@@ -492,11 +521,20 @@ function render(user, s, meta) {
     + '<li>Step through with ← → ; the <b>eval graph</b> under the board jumps to any moment, and right-click-drag draws arrows.</li>'
     + '</ol></details></div>';
 
-  const edgeCard = card(8, "Your edge — recent vs earlier", s.radar
-      ? radarSVG(s.radar.labels, [{ color: "#19c37d", vals: s.radar.recent }, { color: "#3b82f6", vals: s.radar.earlier }])
-        + '<div class="radleg"><span><i style="background:#19c37d"></i>Recent ' + s.radar.rn + '</span><span><i style="background:#3b82f6"></i>Earlier ' + s.radar.en + '</span></div>'
-        + '<p style="color:var(--muted);font-size:.82rem;text-align:center;margin:8px 0 0">Each spoke is your <b>win rate</b> (win + ½ draw) in that slice — <b>Fast</b> = bullet/blitz, <b>Slow</b> = rapid/daily. Dashed ring = 50% (you win as often as you lose); further out = better. Green vs blue shows recent form against your earlier games.</p>'
-      : '<p style="color:var(--muted)">Need a few more games to compare.</p>');
+  const pct = v => Math.round(100 * v) + "%";
+  const edgeRows = s.edge ? s.edge.map(r => {
+    if (!r.ok) return `<tr class="lowdata"><td title="${esc(r.hint)}">${r.label}</td><td>${r.n}</td><td colspan="3">need ${EDGE_MIN}+ games</td></tr>`;
+    const d = Math.round(100 * r.diff), cls = d >= 3 ? "good" : d <= -3 ? "bad" : "";
+    return `<tr><td title="${esc(r.hint)}">${r.label}</td><td>${r.n}</td><td>${pct(r.you)}</td><td>${pct(r.exp)}</td><td class="${cls}"><b>${d > 0 ? "+" : ""}${d}%</b></td></tr>`;
+  }).join("") : "";
+  const edgeCard = card(8, "Your edge vs opponents", s.edge
+      ? radarSVG(s.edge.map(r => r.label), [{ color: "#19c37d", vals: s.edge.map(r => r.val) }])
+        + '<div class="radleg"><span><i style="background:#19c37d"></i>You</span><span><i style="background:none;border:1.5px dashed #6b7a8d"></i>Your opponents’ level</span></div>'
+        + '<table class="edgetbl"><thead><tr><th>Area</th><th>Games</th><th>You</th><th>Expected</th><th>Edge</th></tr></thead><tbody>' + edgeRows + '</tbody></table>'
+        + '<p class="edgenote"><b>Expected</b> = the score your rating predicts against the exact opponents you played, so <b>+</b> means you beat your level. '
+        + '<b>Opening / Middlegame / Endgame</b> = games that <i>ended</i> in that phase (≤25, 26–40, 41+ moves) — where your games get won or lost. '
+        + '<b>Time</b> = how often you finished with more clock than your opponent (50% = same as them).</p>'
+      : '<p style="color:var(--muted)">Need a few more rated games to compare.</p>');
 
   const ratingTimeCard = card(1, "Rating over time", rate + '<div class="subhead">⏱ Time played</div>' + timeKpis);
 
