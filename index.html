@@ -380,35 +380,38 @@ function edgeData(games) {
     return { label, hint, n, you: n ? arr.reduce((s, g) => s + sc(g), 0) / n : null, exp: n ? arr.reduce((s, g) => s + ex(g), 0) / n : null };
   };
   const withMv = rated.filter(g => fullMoves(g) > 0);
-  // time: per game, did you end with more clock than your opponent? (real-time games only)
+  // time: compare both clocks at the SAME move number (after each side's last completed move),
+  // so neither side is judged on a stale reading. Real-time games only.
   let tn = 0, tw = 0;
   for (const g of games) {
     if (g.speed === "daily" || g.speed === "correspondence") continue;
     const c = (g.clocks || "").split(" ").filter(Boolean).map(clkSec);
-    if (c.length < 4 || c.some(isNaN)) continue;
-    const me = g.color === "white" ? 0 : 1; let mine = null, theirs = null;
-    for (let i = c.length - 1; i >= 0 && (mine == null || theirs == null); i--) { if (i % 2 === me) { if (mine == null) mine = c[i]; } else if (theirs == null) theirs = c[i]; }
-    if (mine == null || theirs == null) continue;
+    const full = Math.floor(c.length / 2);
+    if (full < 2 || c.some(isNaN)) continue;
+    const me = g.color === "white" ? 0 : 1, mine = c[(full - 1) * 2 + me], theirs = c[(full - 1) * 2 + 1 - me];
     tn++; tw += mine > theirs ? 1 : mine === theirs ? 0.5 : 0;
   }
   const rows = [
     perf("Opening", "games that ended by move 25", withMv.filter(g => fullMoves(g) <= 25)),
     perf("Middlegame", "games that ended on moves 26–40", withMv.filter(g => fullMoves(g) > 25 && fullMoves(g) <= 40)),
     perf("Endgame", "games that went past move 40", withMv.filter(g => fullMoves(g) > 40)),
-    { label: "Time", hint: "finished with more clock than your opponent", n: tn, you: tn ? tw / tn : null, exp: 0.5, time: true },
+    { label: "Time", hint: "had more clock left than your opponent at the same move", n: tn, you: tn ? tw / tn : null, exp: 0.5, time: true },
     perf("As Black", "all your Black games", rated.filter(g => g.color === "black")),
     perf("As White", "all your White games", rated.filter(g => g.color === "white")),
   ];
-  rows.forEach(r => { r.ok = r.n >= EDGE_MIN; r.diff = r.ok ? r.you - r.exp : 0; r.val = Math.max(4, Math.min(96, 50 + 250 * r.diff)); });
+  rows.forEach(r => { r.ok = r.n >= EDGE_MIN; r.diff = r.ok ? r.you - r.exp : 0; r.opp = 100 * (r.exp != null ? r.exp : 0.5); r.val = r.ok ? 100 * r.you : r.opp; });
   return rows.some(r => r.ok) ? rows : null;
 }
 function radarSVG(labels, series) {
   const N = labels.length, cx = 130, cy = 122, R = 82;
   const pt = (i, rr) => { const a = -Math.PI / 2 + i * 2 * Math.PI / N; return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]; };
   let s = '<svg viewBox="0 0 260 244" class="radarsvg" xmlns="http://www.w3.org/2000/svg">';
-  for (let ring = 1; ring <= 4; ring++) { const rr = R * ring / 4; let p = ""; for (let i = 0; i < N; i++) { const [x, y] = pt(i, rr); p += (i ? " " : "") + x.toFixed(1) + "," + y.toFixed(1); } s += '<polygon points="' + p + '" fill="none" stroke="' + (ring === 2 ? "#4a5a6e" : "#273341") + '" stroke-width="1"' + (ring === 2 ? ' stroke-dasharray="3 3"' : "") + "/>"; }
+  for (let ring = 1; ring <= 4; ring++) { const rr = R * ring / 4; let p = ""; for (let i = 0; i < N; i++) { const [x, y] = pt(i, rr); p += (i ? " " : "") + x.toFixed(1) + "," + y.toFixed(1); } s += '<polygon points="' + p + '" fill="none" stroke="#273341" stroke-width="1"/>'; }
   for (let i = 0; i < N; i++) { const [x, y] = pt(i, R); s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#273341"/>'; const [lx, ly] = pt(i, R + 17); s += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" fill="#8b9bb0" font-size="11" text-anchor="middle" dominant-baseline="middle">' + labels[i] + "</text>"; }
-  series.forEach(se => { let p = ""; for (let i = 0; i < N; i++) { const v = Math.max(0, Math.min(100, se.vals[i])); const [x, y] = pt(i, R * v / 100); p += (i ? " " : "") + x.toFixed(1) + "," + y.toFixed(1); } s += '<polygon points="' + p + '" fill="' + se.color + '" fill-opacity="0.16" stroke="' + se.color + '" stroke-width="2" stroke-linejoin="round"/>'; });
+  series.forEach(se => { let p = ""; for (let i = 0; i < N; i++) { const v = Math.max(0, Math.min(100, se.vals[i])); const [x, y] = pt(i, R * v / 100); p += (i ? " " : "") + x.toFixed(1) + "," + y.toFixed(1); } s += se.dash
+    ? '<polygon points="' + p + '" fill="none" stroke="' + se.color + '" stroke-width="1.6" stroke-dasharray="4 3" stroke-linejoin="round"/>'
+    : '<polygon points="' + p + '" fill="' + se.color + '" fill-opacity="0.16" stroke="' + se.color + '" stroke-width="2" stroke-linejoin="round"/>'; });
+  for (let ring = 1; ring <= 3; ring++) { const [x, y] = pt(0, R * ring / 4); s += '<text x="' + (x + 4).toFixed(1) + '" y="' + (y + 3).toFixed(1) + '" fill="#5d6b7d" font-size="8">' + (ring * 25) + "%</text>"; }   // scale ticks on the top spoke
   return s + "</svg>";
 }
 function compute(games) {
@@ -528,12 +531,12 @@ function render(user, s, meta) {
     return `<tr><td title="${esc(r.hint)}">${r.label}</td><td>${r.n}</td><td>${pct(r.you)}</td><td>${pct(r.exp)}</td><td class="${cls}"><b>${d > 0 ? "+" : ""}${d}%</b></td></tr>`;
   }).join("") : "";
   const edgeCard = card(8, "Your edge vs opponents", s.edge
-      ? radarSVG(s.edge.map(r => r.label), [{ color: "#19c37d", vals: s.edge.map(r => r.val) }])
-        + '<div class="radleg"><span><i style="background:#19c37d"></i>You</span><span><i style="background:none;border:1.5px dashed #6b7a8d"></i>Your opponents’ level</span></div>'
+      ? radarSVG(s.edge.map(r => r.label), [{ color: "#19c37d", vals: s.edge.map(r => r.val) }, { color: "#9aa8ba", dash: true, vals: s.edge.map(r => r.opp) }])
+        + '<div class="radleg"><span><i style="background:#19c37d"></i>You</span><span><i style="background:none;border:1.5px dashed #9aa8ba"></i>Expected vs your opponents</span></div>'
         + '<table class="edgetbl"><thead><tr><th>Area</th><th>Games</th><th>You</th><th>Expected</th><th>Edge</th></tr></thead><tbody>' + edgeRows + '</tbody></table>'
         + '<p class="edgenote"><b>Expected</b> = the score your rating predicts against the exact opponents you played, so <b>+</b> means you beat your level. '
         + '<b>Opening / Middlegame / Endgame</b> = games that <i>ended</i> in that phase (≤25, 26–40, 41+ moves) — where your games get won or lost. '
-        + '<b>Time</b> = how often you finished with more clock than your opponent (50% = same as them).</p>'
+        + '<b>Time</b> = in how many games you had more clock left than your opponent at the same move (50% = same as them).</p>'
       : '<p style="color:var(--muted)">Need a few more rated games to compare.</p>');
 
   const ratingTimeCard = card(1, "Rating over time", rate + '<div class="subhead">⏱ Time played</div>' + timeKpis);
