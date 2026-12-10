@@ -157,7 +157,6 @@
     <div class="brand"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 20.5h11l-.6-3.2a2 2 0 0 0-2-1.6H9.1a2 2 0 0 0-2 1.6L6.5 20.5zM9.2 14.5l.4-2H7.8l1.1-1.7a4 4 0 0 1 .9-5.2l-.7-1 .9-.9h1l.5.9.5-.9h1l.9.9-.7 1a4 4 0 0 1 .9 5.2l1.1 1.7h-1.8l.4 2H9.2z"/></svg><span>Chess Stats</span></div>
     <button class="navitem on" data-tab="feed"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg><span>Feed</span></button>
     <button class="navitem" data-tab="puzzle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg><span>Puzzle</span></button>
-    <button class="navitem" data-tab="analysis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4" stroke-linecap="round"/></svg><span>Analysis</span></button>
   </nav>
   <div class="backdrop" id="backdrop"></div>
   <main class="main">
@@ -188,28 +187,7 @@
     </div>
   </section>
 
-  <section class="tab hidden" id="tab-analysis">
-    <div class="card" style="--card:#19c37d">
-      <h2>Analyze a game</h2>
-      <p style="color:var(--muted);font-size:.9rem;margin:0 0 12px">Pick one of your games, or choose <b>Add a PGN / Lichess link</b> to review any game. Runs Stockfish in your browser — step through it on the board with mistakes flagged below. Loads the engine the first time (cached after); nothing leaves your device.</p>
-      <div class="azbar"><select id="azsel" aria-label="Pick a game"><option value="pgn">➕ Add a PGN / Lichess link</option></select><button class="go" id="azgo">Analyze</button></div>
-      <div id="pgnbox" class="hidden" style="margin-top:12px">
-        <textarea id="pgnin" placeholder="Paste a PGN here, or a lichess.org/… game link" autocomplete="off" spellcheck="false"></textarea>
-        <div class="azbar" style="margin-top:10px">
-          <div class="seg" id="pgnside" aria-label="Which side to review">
-            <button data-side="both" class="on">Both sides</button>
-            <button data-side="white">White</button>
-            <button data-side="black">Black</button>
-          </div>
-        </div>
-        <p style="color:var(--muted);font-size:.85rem;margin:8px 0 0">On chess.com: open the game → <b>Share</b> → <b>PGN</b> → copy, then paste it here.</p>
-      </div>
-      <div class="status" id="azstatus"></div>
-      <div id="azout"><p style="color:var(--muted);font-size:.9rem">Pick a game above, or choose <b>Add a PGN / Lichess link</b>, then tap <b>Analyze</b>.</p></div>
-    </div>
-  </section>
-
-  <div class="foot">Up to ~400 recent games · engine analysis runs on your own device · 100% client-side, nothing is stored or sent anywhere.</div>
+  <div class="foot">Up to ~400 recent games · 100% client-side, nothing is stored or sent anywhere.</div>
 </div>
   </main>
 </div>
@@ -244,8 +222,6 @@ document.addEventListener("click", e => {
 { const bg = $("#burger"); if (bg) bg.onclick = () => { const sb = $("#sidebar"), bd = $("#backdrop"); const open = sb && !sb.classList.contains("open"); if (sb) sb.classList.toggle("open", open); if (bd) bd.classList.toggle("show", open); }; }
 { const bd = $("#backdrop"); if (bd) bd.onclick = closeDrawer; }
 { const pzb = $("#pzgo"); if (pzb) pzb.onclick = makePuzzles; }
-let pgnSide = "both";
-{ const sg = $("#pgnside"); if (sg) sg.addEventListener("click", e => { const b = e.target.closest("button[data-side]"); if (!b) return; pgnSide = b.dataset.side; [...sg.children].forEach(x => x.classList.toggle("on", x === b)); }); }
 document.addEventListener("click", e => {   // click a header to sort a feed table
   const th = e.target.closest("table.sortable th"); if (!th) return;
   const table = th.closest("table"), ths = [...table.tHead.rows[0].cells], idx = ths.indexOf(th), tbody = table.tBodies[0]; if (!tbody) return;
@@ -485,8 +461,16 @@ function render(user, s, meta) {
   const avg = s.timedGames ? fmtMS(s.totalSec / s.timedGames) : "—";
   const timeKpis = `<div class="kpis"><div class="kpi"><div class="v">${avg}</div><div class="k">avg game</div></div><div class="kpi"><div class="v">${s.longest ? fmtMS(s.longest) : "—"}</div><div class="k">longest game</div></div><div class="kpi"><div class="v">${s.timedGames}</div><div class="k">timed games</div></div></div><div style="margin-top:16px"></div>` + wd;
 
+  const analyzeCard = '<div class="card" style="--card:#3b82f6"><h2>Analyze a game</h2>'
+    + '<p style="color:var(--muted);font-size:.9rem;margin:0 0 12px">Pick a game — or add a PGN / Lichess link — to open it on <b>Lichess</b>, where you can run a full computer analysis (on the board: ☰ menu → <b>Request a computer analysis</b>).</p>'
+    + '<div class="azbar"><select id="azsel" aria-label="Pick a game"><option value="pgn">➕ Add a PGN / Lichess link</option></select><button class="go" id="azgo">Open in Lichess ↗</button></div>'
+    + '<div id="pgnbox" class="hidden" style="margin-top:12px"><textarea id="pgnin" placeholder="Paste a PGN here, or a lichess.org/… game link" autocomplete="off" spellcheck="false"></textarea>'
+    + '<p style="color:var(--muted);font-size:.85rem;margin:8px 0 0">On chess.com: open the game → <b>Share</b> → <b>PGN</b> → copy, then paste it here.</p></div>'
+    + '<div class="status" id="azstatus"></div></div>';
+
   $("#cards").innerHTML =
     card(0, `${user} · ${platform === "chesscom" ? "Chess.com" : "Lichess"} · last ${s.n} games`, kpis) +
+    analyzeCard +
     card(8, "Your edge — recent vs earlier", s.radar
       ? radarSVG(s.radar.labels, [{ color: "#19c37d", vals: s.radar.recent }, { color: "#3b82f6", vals: s.radar.earlier }])
         + '<div class="radleg"><span><i style="background:#19c37d"></i>Recent ' + s.radar.rn + '</span><span><i style="background:#3b82f6"></i>Earlier ' + s.radar.en + '</span></div>'
@@ -622,73 +606,6 @@ function boardSVG(fen, flip, hl) {
     if (dests.has(sq)) { const cx = x + 22.5, cy = y + 22.5; s += pc ? '<circle data-sq="' + sq + '" cx="' + cx + '" cy="' + cy + '" r="20.5" fill="none" stroke="rgba(20,30,20,.32)" stroke-width="4.5"/>' : '<circle data-sq="' + sq + '" cx="' + cx + '" cy="' + cy + '" r="7.5" fill="rgba(20,30,20,.28)"/>'; }
   }
   return s + "</svg>";
-}
-async function analyzeGame(game, ui) {
-  ui = ui || { out: "#azout", st: "#azstatus", go: "#azgo" };
-  const out = $(ui.out), st = $(ui.st), go = $(ui.go); out.innerHTML = "";
-  const moves = (game.moves || "").trim().split(/\s+/).filter(Boolean);
-  if (!moves.length) { st.innerHTML = '<span class="err">No moves stored for this game.</span>'; return; }
-  go.disabled = true;
-  st.textContent = "Loading engine…";
-  let Chess; try { ({ Chess } = await import("./chess.js")); } catch (e) { st.innerHTML = '<span class="err">Couldn’t load the chess library.</span>'; go.disabled = false; return; }
-  let eng; try { eng = await loadEngine(); } catch (e) { st.innerHTML = '<span class="err">Couldn’t start the engine.</span>'; go.disabled = false; return; }
-  const r = await engineAnalyzeGame(game, Chess, eng, (i, n) => { st.textContent = "Analyzing… " + i + " / " + n; });
-  let match = game.match || null;
-  if (!match && LAST) match = { white: game.color === "white" ? LAST.user : game.opp, black: game.color === "black" ? LAST.user : game.opp, result: resultTag(game.result, game.color) };
-  AZ = Object.assign({}, r, { outSel: ui.out, ply: 0, clocks: (game.clocks || "").split(" ").filter(Boolean), match });
-  renderAnalysis();
-  st.innerHTML = 'Done — <span style="color:var(--muted)">engine ran on your device.</span>';
-  go.disabled = false;
-}
-function renderAnalysis() {
-  const out = $(AZ && AZ.outSel ? AZ.outSel : "#azout"); if (!AZ || !out) return;
-  const { plies, P, finds, meWhite, both, cap } = AZ, n = plies.length;
-  const ply = AZ.ply = Math.max(0, Math.min(AZ.ply, n));
-  const myCp = P[ply].whiteCp * (meWhite ? 1 : -1);
-  const whiteWin = Math.round(winpct(P[ply].whiteCp));   // eval bar is objective: White's share of the bar
-  const wName = (AZ.match && AZ.match.white) || "White", bName = (AZ.match && AZ.match.black) || "Black";
-  const clk = ply > 0 && AZ.clocks && AZ.clocks[ply - 1] ? " · ⏱ " + esc(AZ.clocks[ply - 1]) : "";
-  const moverWhite = ply % 2 === 1;                       // the move that produced P[ply]
-  const info = ply === 0 ? "Start position" : ("Move " + Math.ceil(ply / 2) + " · " + (moverWhite ? "White" : "Black") + " " + esc(plies[ply - 1].san) + clk);
-  const findHere = finds.find(f => f.atPly === ply);      // this is a position right before a flagged move
-  const nb = finds.filter(f => f.kind === "bl").length, nm = finds.filter(f => f.kind === "mi").length;
-  let h = '';
-  if (AZ.match) h += '<div class="azmatch"><b>' + esc(AZ.match.white) + '</b> (White) vs <b>' + esc(AZ.match.black) + '</b> (Black)' + (AZ.match.result ? ' <span style="color:var(--muted)">· ' + esc(AZ.match.result) + '</span>' : '') + '</div>';
-  h += '<div class="azmain">'
-    + '<div class="azevalbar" title="White ' + whiteWin + '% / Black ' + (100 - whiteWin) + '%"><i style="width:' + whiteWin + '%"></i></div>'
-    + '<div class="azevalends"><span>◻ ' + esc(wName) + '</span><span>' + esc(bName) + ' ◼</span></div>'
-    + boardSVG(P[ply].fen, !meWhite)
-    + '<div class="aznav">'
-    + '<button class="aznavb" data-nav="first" aria-label="Start">⏮</button>'
-    + '<button class="aznavb" data-nav="prev" aria-label="Back">◀</button>'
-    + '<span class="azinfo">' + info + ' <b class="' + (myCp >= 0 ? "good" : "bad") + '">' + evalStr(myCp) + '</b></span>'
-    + '<button class="aznavb" data-nav="next" aria-label="Forward">▶</button>'
-    + '<button class="aznavb" data-nav="last" aria-label="End">⏭</button>'
-    + '</div>';
-  if (findHere) { const who = both ? (findHere.white ? "White" : "Black") + " played" : "You played"; h += '<div class="aznote">' + who + ' <b class="bad">' + esc(findHere.san) + '</b> here — best was <b class="good">' + esc(findHere.bSan) + '</b> <span style="color:var(--muted)">(−' + Math.round(findHere.drop) + '% win chance)</span></div>'; }
-  h += '<div class="azlichess"><button class="azlilink" id="azlifull">Open whole game in Lichess ↗</button>'
-    + '<a href="https://lichess.org/analysis/' + P[ply].fen.replace(/ /g, "_") + '" target="_blank" rel="noopener"> · just this position ↗</a>'
-    + '<br><span style="color:var(--muted)">Full board, arrows & deeper engine.</span></div>'
-    + '</div>'
-    + '<div class="azsummary"><div><span class="n">' + nb + '</span> blunders</div><div><span class="n">' + nm + '</span> mistakes</div><div><span class="n">' + n + '</span> moves' + (cap ? ' (first ' + 80 + ')' : '') + '</div></div>';
-  if (!finds.length) h += '<p style="color:var(--muted)">No clear mistakes — a clean game. 👏</p>';
-  else {
-    h += '<p style="color:var(--muted);font-size:.85rem;margin:2px 0 10px">Tap a moment to jump the board to it.</p><div class="azfinds">';
-    finds.slice(0, 8).forEach(f => {
-      const who = both ? (f.white ? "White" : "Black") : "You";
-      h += '<button class="azfind' + (f.atPly === ply ? ' on' : '') + '" data-jump="' + f.atPly + '">'
-        + '<div class="cap"><span class="tag ' + f.kind + '">' + (f.kind === "bl" ? "Blunder" : "Mistake") + '</span> Move ' + f.moveNo + '</div>'
-        + boardSVG(f.fen, !meWhite)
-        + '<div class="cap">' + who + ' <b class="bad">' + esc(f.san) + '</b> · best <b class="good">' + esc(f.bSan) + '</b></div></button>';
-    });
-    h += '</div>';
-  }
-  out.innerHTML = h;
-  { const lf = out.querySelector("#azlifull"); if (lf) lf.onclick = () => openLichessImport(pgnFromPlies(AZ.plies, AZ.match), P[AZ.ply].fen); }
-  out.querySelectorAll("[data-nav]").forEach(bt => bt.onclick = () => {
-    const a = bt.dataset.nav; AZ.ply = a === "first" ? 0 : a === "last" ? n : a === "prev" ? ply - 1 : ply + 1; renderAnalysis();
-  });
-  out.querySelectorAll("[data-jump]").forEach(el => el.onclick = () => { AZ.ply = +el.dataset.jump; renderAnalysis(); const m = out.querySelector(".azmain"); if (m) m.scrollIntoView({ behavior: "smooth", block: "center" }); });
 }
 /* ---------- opponents by country ---------- */
 const flagOf = code => (code && /^[a-z]{2}$/i.test(code)) ? code.toUpperCase().replace(/./g, c => String.fromCodePoint(127397 + c.charCodeAt(0))) : "🏳";
@@ -867,69 +784,47 @@ async function openLichessImport(pgn, fallbackFen) {
   }
 }
 
-/* ---------- analyze any pasted PGN / lichess link ---------- */
-function gameFromPgn(pgn, side) {
-  const hdr = t => (pgn.match(new RegExp('\\[' + t + ' "([^"]*)"\\]')) || [])[1] || "";
-  const moves = pgnMoves(pgn);
-  if (!moves) throw new Error("Couldn’t find any moves in that PGN.");
-  const white = hdr("White") || "White", black = hdr("Black") || "Black", result = hdr("Result");
-  return { moves, color: side, clocks: pgnClocks(pgn), end: Date.now(),
-    opp: side === "black" ? white : black,
-    match: { white, black, result: result && result !== "*" ? result : "" } };
-}
+/* ---------- analyze a game: open it on Lichess for a full computer analysis ---------- */
 function lichessId(input) {
   const m = input.match(/lichess\.org\/(?:embed\/)?([A-Za-z0-9]{8,12})/) || (/^[A-Za-z0-9]{8,12}$/.test(input.trim()) ? [null, input.trim()] : null);
   return m ? m[1].slice(0, 8) : null;
 }
-async function fetchLichessPgn(id) {
-  const r = await fetch("https://lichess.org/game/export/" + id + "?clocks=true&evals=false&literate=false", { headers: { Accept: "application/x-chess-pgn" } });
-  if (r.status === 404) throw new Error("Lichess has no game with that id.");
-  if (!r.ok) throw new Error("Lichess request failed (HTTP " + r.status + ").");
-  const txt = await r.text();
-  if (!/\d+\./.test(txt)) throw new Error("That lichess game has no moves to analyse.");
-  return txt;
-}
-async function analyzePasted() {
-  const st = $("#azstatus"), out = $("#azout"), inp = $("#pgnin");
-  const raw = (inp.value || "").trim();
-  if (!raw) { st.innerHTML = '<span class="err">Paste a PGN or a lichess link first.</span>'; return; }
-  let pgn = raw;
-  const isPgn = raw.includes("[") || /\b1\.\s*[A-Za-z]/.test(raw);
-  if (!isPgn && /chess\.com/i.test(raw)) { st.innerHTML = '<span class="err">Chess.com links can’t be fetched here. Open the game on chess.com → <b>Share</b> → <b>PGN</b>, copy it, and paste the PGN instead.</span>'; return; }
-  const id = isPgn ? null : lichessId(raw);
-  try {
-    if (id) { st.textContent = "Fetching game from lichess…"; pgn = await fetchLichessPgn(id); }
-    const game = gameFromPgn(pgn, pgnSide);
-    await analyzeGame(game, { out: "#azout", st: "#azstatus", go: "#azgo" });
-  } catch (e) {
-    out.innerHTML = ""; st.innerHTML = '<span class="err">' + esc((e && e.message) || String(e)) + "</span>";
-    $("#azgo").disabled = false;
-  }
+function pgnFromGame(g) {
+  const plies = (g.moves || "").trim().split(/\s+/).filter(Boolean).map(s => ({ san: s }));
+  const match = LAST ? { white: g.color === "white" ? LAST.user : g.opp, black: g.color === "black" ? LAST.user : g.opp, result: resultTag(g.result, g.color) } : null;
+  return pgnFromPlies(plies, match);
 }
 const PGN_OPT = '<option value="pgn">➕ Add a PGN / Lichess link</option>';
-function runAnalyze() {
-  const sel = $("#azsel"); if (!sel) return;
-  if (sel.value === "pgn") { analyzePasted(); return; }
-  const gi = +sel.value; if (LAST && LAST.games[gi]) analyzeGame(LAST.games[gi], { out: "#azout", st: "#azstatus", go: "#azgo" });
+function openInLichess() {
+  const sel = $("#azsel"), st = $("#azstatus"); if (!sel) return;
+  if (sel.value === "pgn") {
+    const raw = (($("#pgnin") || {}).value || "").trim();
+    if (!raw) { st.innerHTML = '<span class="err">Paste a PGN or a lichess link first.</span>'; return; }
+    const isPgn = raw.includes("[") || /\b1\.\s*[A-Za-z]/.test(raw);
+    if (!isPgn) {
+      const id = lichessId(raw);
+      if (id) { st.textContent = "Opening on Lichess…"; window.open("https://lichess.org/" + id, "_blank"); return; }
+      if (/chess\.com/i.test(raw)) { st.innerHTML = '<span class="err">Chess.com links can’t be opened directly. On chess.com: open the game → <b>Share</b> → <b>PGN</b>, copy it, and paste the PGN here.</span>'; return; }
+      st.innerHTML = '<span class="err">That doesn’t look like a PGN or a lichess link.</span>'; return;
+    }
+    st.textContent = "Sending the game to Lichess…"; openLichessImport(raw, null);
+  } else {
+    const gi = +sel.value, g = LAST && LAST.games[gi]; if (!g) return;
+    st.textContent = "Sending the game to Lichess…"; openLichessImport(pgnFromGame(g), null);
+  }
 }
-function togglePgnBox() { const sel = $("#azsel"), box = $("#pgnbox"); if (sel && box) box.classList.toggle("hidden", sel.value !== "pgn"); }
-function initAnalyzeControls() {
-  const sel = $("#azsel"), go = $("#azgo"); if (!sel || !go) return;
-  sel.onchange = togglePgnBox; go.onclick = runAnalyze; togglePgnBox();
-}
-function wireAnalyze() {              // called after games load — add them below the Add-PGN option
-  const sel = $("#azsel"), go = $("#azgo"); if (!sel || !LAST) return;
+function wireAnalyze() {              // (re)build the feed's Analyze-a-game dropdown each render
+  const sel = $("#azsel"), go = $("#azgo"); if (!sel || !go || !LAST) return;
   const opts = LAST.games.filter(g => g.moves && g.moves.trim()).slice(0, 40);
   sel.innerHTML = PGN_OPT + opts.map(g => {
     const d = new Date(g.end).toLocaleDateString(undefined, { month: "short", day: "numeric" });
     return '<option value="' + LAST.games.indexOf(g) + '">' + d + " · " + esc(g.opp || "?") + " · " + g.result + "</option>";
   }).join("");
   sel.value = opts.length ? String(LAST.games.indexOf(opts[0])) : "pgn";
-  togglePgnBox();
-  if (go) go.disabled = false;
-  if (!AZ) { const o = $("#azout"); if (o) o.innerHTML = '<p style="color:var(--muted);font-size:.9rem">Pick a game above, or choose <b>Add a PGN / Lichess link</b>, then tap <b>Analyze</b>.</p>'; }
+  const togglePgnBox = () => { const box = $("#pgnbox"); if (box) box.classList.toggle("hidden", sel.value !== "pgn"); };
+  sel.onchange = togglePgnBox; togglePgnBox();
+  go.onclick = openInLichess; go.disabled = false;
 }
-initAnalyzeControls();
 </script>
 </body>
 </html>
