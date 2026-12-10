@@ -86,6 +86,9 @@
   /* cards */
   .cards { display: flex; flex-direction: column; gap: 24px; }
   .tab > .card + .card { margin-top: 24px; }
+  .cardrow { display: flex; gap: 24px; align-items: stretch; }
+  .cardrow > .card { flex: 1 1 0; min-width: 0; margin: 0; }
+  @media (max-width: 680px) { .cardrow { flex-direction: column; } }
   .card { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--card, var(--accent));
     border-radius: var(--radius); padding: 18px 20px; }
   .card h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
@@ -482,15 +485,16 @@ function render(user, s, meta) {
     + '<li>Step through with ← → ; the <b>eval graph</b> under the board jumps to any moment, and right-click-drag draws arrows.</li>'
     + '</ol></details></div>';
 
-  $("#cards").innerHTML =
-    card(0, `${user} · ${platform === "chesscom" ? "Chess.com" : "Lichess"} · last ${s.n} games`, kpis) +
-    analyzeCard +
-    card(8, "Your edge — recent vs earlier", s.radar
+  const edgeCard = card(8, "Your edge — recent vs earlier", s.radar
       ? radarSVG(s.radar.labels, [{ color: "#19c37d", vals: s.radar.recent }, { color: "#3b82f6", vals: s.radar.earlier }])
         + '<div class="radleg"><span><i style="background:#19c37d"></i>Recent ' + s.radar.rn + '</span><span><i style="background:#3b82f6"></i>Earlier ' + s.radar.en + '</span></div>'
         + '<p style="color:var(--muted);font-size:.82rem;text-align:center;margin:8px 0 0">Dashed ring = even with your opponents (50%). Further out = stronger.</p>'
-      : '<p style="color:var(--muted)">Need a few more games to compare.</p>') +
-    card(1, "Rating over time", rate) +
+      : '<p style="color:var(--muted)">Need a few more games to compare.</p>');
+
+  $("#cards").innerHTML =
+    card(0, `${user} · ${platform === "chesscom" ? "Chess.com" : "Lichess"} · last ${s.n} games`, kpis) +
+    analyzeCard +
+    '<div class="cardrow">' + card(1, "Rating over time", rate) + edgeCard + '</div>' +
     card(5, "Time played", timeKpis) +
     card(2, "By time control", speeds) +
     card(3, "Record by colour", colour) +
