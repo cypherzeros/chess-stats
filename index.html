@@ -269,17 +269,24 @@ function openingFamily(name) {
 
 /* ---------- adapters: normalized game =
    {end(ms), color, result:'win'|'draw'|'loss', opening, speed, durationSec, rating} ---------- */
+const NET_MSG = "Couldn’t reach the site — it may be limiting requests after several loads in a row. Wait a few minutes and try again.";
+const isNetErr = e => e instanceof TypeError || /load failed|failed to fetch|networkerror/i.test((e && e.message) || "");
+const pause = ms => new Promise(r => setTimeout(r, ms));
 async function fetchChessCom(user, onProg) {
   const u = user.toLowerCase();
-  const a = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(u)}/games/archives`);
+  let a; try { a = await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(u)}/games/archives`); }
+  catch (e) { const err = new Error(NET_MSG); err.net = true; throw err; }
+  if (a.status === 429) { const err = new Error(NET_MSG); err.net = true; throw err; }
   if (a.status === 404) throw new Error('No chess.com player called “' + user + '”.');
   if (!a.ok) throw new Error('chess.com request failed (HTTP ' + a.status + ').');
   const months = (await a.json()).archives || [];
   const games = [];
   for (let i = months.length - 1; i >= 0 && games.length < CAP; i--) {
     onProg('Fetching games… ' + games.length);
-    const r = await fetch(months[i]); if (!r.ok) continue;
-    const mg = (await r.json()).games || [];
+    if (i < months.length - 1) await pause(150);               // be gentle with the API
+    let r, mg;
+    try { r = await fetch(months[i]); if (r.status === 429) throw new TypeError("rate limited"); if (!r.ok) continue; mg = (await r.json()).games || []; }
+    catch (e) { if (games.length) { games.partial = true; break; } const err = new Error(NET_MSG); err.net = true; throw err; }
     for (let k = mg.length - 1; k >= 0; k--) {
       const g = mg[k]; if (g.rules !== "chess") continue;
       if (g.rated === false) continue;          // skip unrated games — bots, coach, casual
@@ -580,11 +587,17 @@ async function run(force) {
       writeCache(platform, user, games);
       LAST = { user, platform, games };
       render(user, compute(games));
-      setStatus(`Loaded ${games.length} games in ${((performance.now() - t0) / 1000).toFixed(1)}s. <button class="refresh" id="rf">Refresh</button>`);
+      setStatus(`Loaded ${games.length} games in ${((performance.now() - t0) / 1000).toFixed(1)}s.` + (games.partial ? ' <span style="color:var(--muted)">(the site stopped answering part-way — older games skipped)</span>' : "") + ' <button class="refresh" id="rf">Refresh</button>');
       $("#rf").onclick = () => run(true);
     }
   } catch (e) {
-    setStatus('<span class="err">' + ((e && e.message) || String(e)) + "</span>");
+    const net = (e && e.net) || isNetErr(e), saved = net ? readCache(platform, user) : null;
+    if (saved) {
+      LAST = { user, platform, games: saved.games };
+      render(user, compute(saved.games));
+      setStatus(`<span class="err">Couldn’t refresh right now</span> — showing your saved games from ${ago(saved.at)}. Try again in a few minutes. <button class="refresh" id="rf">Retry</button>`);
+      $("#rf").onclick = () => run(true);
+    } else setStatus('<span class="err">' + (net ? NET_MSG : ((e && e.message) || String(e))) + "</span>");
   }
   $("#go").disabled = false;
 }
